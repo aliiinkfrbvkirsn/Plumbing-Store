@@ -14,13 +14,13 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="На главную"><span class="brand-mark">S</span><span>Сантех<span class="brand-accent">Маркет</span></span></a>
-    <nav class="site-nav" aria-label="Основная навигация"><a href="#catalog"><span aria-hidden="true">▦</span><span>Каталог</span></a><a href="#my-orders-section"><span aria-hidden="true">▤</span><span>Мои заказы</span></a><a href="#about"><span aria-hidden="true">ⓘ</span><span>О магазине</span></a><a href="#contact"><span aria-hidden="true">✉</span><span>Контакты</span></a></nav>
+    <nav class="site-nav" aria-label="Основная навигация"><a href="#catalog"><span aria-hidden="true">▦</span><span>Каталог</span></a><a href="#about"><span aria-hidden="true">ⓘ</span><span>О магазине</span></a><a href="#contact"><span aria-hidden="true">✉</span><span>Контакты</span></a></nav>
     <div class="header-actions">
       <label class="language-label" for="language">Язык</label>
       <select id="language" aria-label="Выбрать язык">
         <option value="ru">RU</option><option value="ky">KG</option><option value="en">EN</option>
       </select>
-      <button class="button button-light header-action" id="auth-open"><span aria-hidden="true">👤</span><span>Аккаунт</span></button><button class="button button-light header-action" id="qr-open"><span aria-hidden="true">▦</span><span>QR-код</span></button><button class="button button-light header-action" id="install-app" hidden><span aria-hidden="true">↓</span><span>Установить</span></button><button class="button button-light header-action" id="seller-open"><span aria-hidden="true">⚙</span><span>Продавец</span></button>
+      <button class="button button-light header-action" id="qr-open"><span aria-hidden="true">▦</span><span>QR-код</span></button><button class="button button-light header-action" id="install-app" hidden><span aria-hidden="true">↓</span><span>Установить</span></button><button class="button button-light header-action" id="seller-open"><span aria-hidden="true">⚙</span><span>Продавец</span></button>
       <button class="cart-button header-action" id="cart-open" aria-label="Открыть корзину"><span aria-hidden="true">🛒</span><span>Корзина</span><b id="cart-count">0</b></button>
     </div>
   </header>
@@ -30,7 +30,7 @@
       <div class="hero-copy">
         <p class="eyebrow" data-i18n="eyebrow">НАДЁЖНЫЕ ДЕТАЛИ ДЛЯ ВАШЕГО ДОМА</p>
         <h1 data-i18n="heroTitle">Всё для сантехники.<br><em>В одном месте.</em></h1>
-        <p class="hero-description" data-i18n="heroText">Подберите нужные запчасти, добавьте их в корзину и оформите заказ онлайн.</p>
+        <p class="hero-description" data-i18n="heroText">Подберите нужные запчасти, добавьте их в корзину и покажите список продавцу.</p>
         <a class="button button-primary" href="#catalog" data-i18n="shopNow">Перейти в каталог <span>↗</span></a>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -53,14 +53,12 @@
       <div class="product-grid" id="product-grid"></div>
     </section>
 
-    <section class="my-orders-section" id="my-orders-section"><div class="section-heading"><div><p class="eyebrow">ACCOUNT</p><h2>Мои заказы</h2></div></div><div id="my-orders" class="seller-orders"><div class="empty-state">Войдите, чтобы увидеть историю заказов.</div></div></section>
 
     <section class="about-section" id="about"><div><p class="eyebrow">ABOUT</p><h2>Сантехнические запчасти в одном месте</h2><p>Выбирайте необходимые детали, смотрите актуальные остатки и отправляйте заказ продавцу онлайн. Ассортимент и наличие обновляются продавцом.</p></div></section>
-    <section class="contact-section" id="contact"><div class="section-heading"><div><p class="eyebrow">CONTACT</p><h2>Связаться с продавцом</h2></div></div><p class="small-note">Напишите вопрос — сообщение попадёт в кабинет продавца.</p><form id="contact-form" class="product-form"><label><span>Сообщение</span><textarea name="body" required minlength="2" maxlength="4000" placeholder="Напишите сообщение..."></textarea></label><button class="button button-primary" type="submit">Отправить сообщение</button></form><div id="my-messages" class="seller-orders"></div></section>
     <section class="info-strip">
       <div><span class="info-icon">01</span><h3 data-i18n="info1Title">Удобный выбор</h3><p data-i18n="info1Text">Найдите нужную деталь через поиск и каталог.</p></div>
       <div><span class="info-icon">02</span><h3 data-i18n="info2Title">Корзина под рукой</h3><p data-i18n="info2Text">Количество и общая сумма считаются автоматически.</p></div>
-      <div><span class="info-icon">03</span><h3 data-i18n="info3Title">Личный кабинет</h3><p data-i18n="info3Text">Следите за своими заказами в одном месте.</p></div>
+      <div><span class="info-icon">03</span><h3 data-i18n="info3Title">Список покупок</h3><p data-i18n="info3Text">Соберите нужные товары и покажите список продавцу.</p></div>
     </section>
   </main>
 
@@ -70,13 +68,7 @@
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
       <div class="drawer-head"><div><p class="eyebrow">YOUR SELECTION</p><h2 id="cart-title" data-i18n="cartTitle">Корзина</h2></div><button class="icon-button" data-close="cart" aria-label="Закрыть">×</button></div>
       <div id="cart-items" class="cart-items"></div>
-      <div class="cart-total"><span data-i18n="total">Итого</span><strong id="cart-total">0 сом</strong></div>
-      <form id="checkout-form" class="checkout-form">
-        <label><span data-i18n="yourName">Ваше имя</span><input name="name" required autocomplete="name" placeholder="Имя"></label>
-        <label><span data-i18n="yourPhone">Телефон</span><input name="phone" required type="tel" autocomplete="tel" placeholder="+996 ..."></label>
-        <button class="button button-primary full-width" type="submit" data-i18n="checkout">Оформить заказ</button>
-        <p class="small-note" data-i18n="demoNote">Заказ будет сохранён в вашем аккаунте.</p>
-      </form>
+      <p class="cart-instruction" data-i18n="cartInstruction">Покажите этот список продавцу. Он поможет подобрать нужные товары и количество.</p>
     </aside>
   </div>
 
@@ -117,17 +109,14 @@
   </div>
   <div class="overlay" id="auth-overlay" hidden>
     <aside class="drawer auth-drawer" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-      <div class="drawer-head"><div><p class="eyebrow">ACCOUNT</p><h2 id="auth-title">Вход и регистрация</h2></div><button class="icon-button" data-close="auth" aria-label="Закрыть">×</button></div>
-      <p class="small-note" id="auth-help">Создайте аккаунт покупателя или войдите в существующий.</p>
+      <div class="drawer-head"><div><p class="eyebrow">SELLER ACCESS</p><h2 id="auth-title">Вход продавца</h2></div><button class="icon-button" data-close="auth" aria-label="Закрыть">×</button></div>
+      <p class="small-note" id="auth-help">Вход предназначен только для продавца магазина.</p>
       <form id="auth-form" class="product-form">
-        <label id="auth-name-wrap"><span>Имя</span><input name="full_name" autocomplete="name" placeholder="Ваше имя"></label>
-        <label><span>Email</span><input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
-        <label><span>Пароль</span><input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="Минимум 8 символов"></label>
-        <button class="button button-primary full-width" id="auth-submit" type="submit">Войти</button>
+        <label><span>Email</span><input name="email" type="email" required autocomplete="username" placeholder="Email продавца"></label>
+        <label><span>Пароль</span><input name="password" type="password" required autocomplete="current-password" placeholder="Пароль"></label>
+        <button class="button button-primary full-width" id="auth-submit" type="submit">Войти в кабинет</button>
       </form>
       <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
-      <button class="text-button" id="auth-resend" type="button" hidden>Отправить письмо повторно</button>
-      <button class="text-button" id="auth-toggle" type="button">Нет аккаунта? Зарегистрироваться</button>
       <button class="text-button" id="auth-signout" type="button" hidden>Выйти из аккаунта</button>
     </aside>
   </div>
