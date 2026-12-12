@@ -55,6 +55,19 @@
 
 
     <section class="about-section" id="about"><div><p class="eyebrow">ABOUT</p><h2>Сантехнические запчасти в одном месте</h2><p>Выбирайте необходимые детали, смотрите актуальные остатки и отправляйте заказ продавцу онлайн. Ассортимент и наличие обновляются продавцом.</p></div></section>
+    <section class="my-orders-section" id="my-orders-section">
+      <div class="section-heading"><div><p class="eyebrow">ACCOUNT</p><h2>Мои заказы</h2></div></div>
+      <div id="my-orders"><div class="empty-state">Войдите в аккаунт, чтобы увидеть историю заказов.</div></div>
+    </section>
+    <section class="contact-section" id="contact">
+      <div class="section-heading"><div><p class="eyebrow">CONTACT</p><h2>Связаться с продавцом</h2></div></div>
+      <div id="customer-message-auth" class="small-note"><p>Войдите в аккаунт, чтобы написать продавцу.</p><button class="button button-light" id="customer-message-login" type="button">Войти / зарегистрироваться</button></div>
+      <form id="customer-message-form" class="product-form" hidden>
+        <label>Сообщение продавцу<textarea name="body" required maxlength="4000" placeholder="Напишите ваш вопрос..."></textarea></label>
+        <button class="button button-primary" type="submit">Отправить сообщение</button>
+      </form>
+      <div id="my-messages" class="seller-messages"></div>
+    </section>
     <section class="info-strip">
       <div><span class="info-icon">01</span><h3 data-i18n="info1Title">Удобный выбор</h3><p data-i18n="info1Text">Найдите нужную деталь через поиск и каталог.</p></div>
       <div><span class="info-icon">02</span><h3 data-i18n="info2Title">Корзина под рукой</h3><p data-i18n="info2Text">Количество и общая сумма считаются автоматически.</p></div>
@@ -69,6 +82,14 @@
       <div class="drawer-head"><div><p class="eyebrow">YOUR SELECTION</p><h2 id="cart-title" data-i18n="cartTitle">Корзина</h2></div><button class="icon-button" data-close="cart" aria-label="Закрыть">×</button></div>
       <div id="cart-items" class="cart-items"></div>
       <p class="cart-instruction" data-i18n="cartInstruction">Покажите этот список продавцу. Он поможет подобрать нужные товары и количество.</p>
+      <div id="checkout-auth-note" class="small-note"><p>Чтобы оформить заказ, войдите или создайте аккаунт покупателя.</p><button class="button button-light full-width" id="customer-auth-open" type="button">Войти / зарегистрироваться</button></div>
+      <form id="checkout-form" class="product-form" hidden>
+        <h3>Оформить заказ</h3>
+        <label>Ваше имя<input name="customer_name" required minlength="2" autocomplete="name"></label>
+        <label>Телефон<input name="phone" required minlength="5" autocomplete="tel"></label>
+        <label>Комментарий к заказу<input name="note" maxlength="500" placeholder="Необязательно"></label>
+        <button class="button button-primary full-width" type="submit">Подтвердить заказ</button>
+      </form>
     </aside>
   </div>
 
