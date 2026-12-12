@@ -7,7 +7,7 @@ const translations = {
   ky:{eyebrow:"ҮЙҮҢҮЗ ҮЧҮН ИШЕНИМДҮҮ ТЕТИКТЕР",heroTitle:"Сантехника үчүн баары.<br><em>Бир жерде.</em>",heroText:"Керектүү тетиктерди тандап, себетке кошуп, тизмени сатуучуга көрсөтүңүз.",shopNow:"Каталогго өтүү",heroBottom:"ЖӨНӨКӨЙ. ТЕЗ. ЫҢГАЙЛУУ.",catalogEyebrow:"БИЗДИН ТОВАРЛАР",catalogTitle:"Популярдуу товарлар",searchPlaceholder:"Товарларды издөө...",allCategories:"Бардык категориялар",info1Title:"Ыңгайлуу тандоо",info1Text:"Керектүү тетикти издөө жана каталог аркылуу табыңыз.",info2Title:"Себет дайыма жаныңызда",info2Text:"Саны жана жалпы суммасы автоматтык эсептелет.",info3Title:"Тандалган товарлар",info3Text:"Керектүү товарларды чогултуп, тизмени сатуучуга көрсөтүңүз.",footerText:"Сантехникалык тетиктер дүкөнү",cartTitle:"Себет",cartInstruction:"Бул тизмени сатуучуга көрсөтүңүз. Ал керектүү товарларды жана санын тактоого жардам берет.",sellerTitle:"Сатуучунун кабинети",sellerWarning:"Бул демо кабинет. Ишке киргизүүдөн мурун коопсуз авторизация кошулушу керек.",addProduct:"Товар кошуу",productName:"Аталышы",price:"Баасы (сом)",stock:"Саны",category:"Категория",image:"Сүрөт шилтемеси",saveProduct:"Товарды сактоо",manageProducts:"Товарларды башкаруу",orders:"Буйрутмалар",add:"Кошуу",out:"Калган жок",inStock:"Бар",emptyCart:"Себет азырынча бош",emptyOrders:"Азырынча буйрутма жок",delete:"Өчүрүү",products:"товар",items:"даана",order:"Буйрутма",orderPlaced:"Буйрутма кабыл алынды!",added:"Себетке кошулду",deleted:"Товар өчүрүлдү",saved:"Товар сакталды",noResults:"Эч нерсе табылган жок",customer:"Кардар"},
   en:{eyebrow:"RELIABLE PARTS FOR YOUR HOME",heroTitle:"Everything plumbing.<br><em>All in one place.</em>",heroText:"Find the parts you need, add them to your cart and show your list to the seller.",shopNow:"Browse catalog",heroBottom:"SIMPLE. FAST. CONVENIENT.",catalogEyebrow:"OUR SELECTION",catalogTitle:"Popular products",searchPlaceholder:"Search products...",allCategories:"All categories",info1Title:"Easy discovery",info1Text:"Find the right part through search and the catalog.",info2Title:"Your cart, ready",info2Text:"Quantities and totals are calculated automatically.",info3Title:"Your selection",info3Text:"Collect the items you need and show the list to the seller.",footerText:"Plumbing parts store",cartTitle:"Your cart",cartInstruction:"Show this list to the seller. It helps confirm the items and quantities you need.",sellerTitle:"Seller dashboard",sellerWarning:"This is a demo dashboard. Secure authentication must be connected before launch.",addProduct:"Add product",productName:"Product name",price:"Price (KGS)",stock:"Quantity",category:"Category",image:"Image URL",saveProduct:"Save product",manageProducts:"Manage products",orders:"Orders",add:"Add",out:"Out of stock",inStock:"In stock",emptyCart:"Your cart is empty",emptyOrders:"No orders yet",delete:"Delete",products:"products",items:"items",order:"Order",orderPlaced:"Order placed!",added:"Added to cart",deleted:"Product deleted",saved:"Product saved",noResults:"No products found",customer:"Customer"}
 };
-let currentUser=null,currentProfile=null,authMode="login",editingProductId=null;
+let currentUser=null,currentProfile=null,authMode="login",authPurpose="seller",editingProductId=null;
 const hasSellerAccess = () => ["seller","owner"].includes(currentProfile?.role);
 let products = [];
 let cart = JSON.parse(localStorage.getItem("plumb_cart") || "{}");
@@ -51,6 +51,8 @@ function renderCart(){
  const count=entries.reduce((s,[,q])=>s+q,0);
  $("#cart-count").textContent=count;
  $("#cart-items").innerHTML=entries.length?entries.map(([id,q])=>{const p=products.find(x=>String(x.id)===String(id));return `<div class="cart-row"><div class="cart-thumb">${p.image?`<img src="${esc(p.image)}" alt="">`:p.emoji||"🔧"}</div><div><h4>${esc(localized(p,"name"))}</h4><small>${money(p.price)}</small><div class="qty-controls"><button data-qty="${id}" data-delta="-1">−</button><b>${q}</b><button data-qty="${id}" data-delta="1">+</button></div></div><strong>${money(p.price*q)}</strong></div>`}).join(""):`<div class="empty-state">${t("emptyCart")}</div>`;
+ $("#checkout-form").hidden=!currentUser;
+ $("#checkout-auth-note").hidden=!!currentUser;
  save();
 }
 function renderSeller(){
@@ -65,10 +67,36 @@ $("#language").addEventListener("change",async e=>{lang=e.target.value;localStor
 $("#product-grid").addEventListener("click",e=>{if(e.target.closest("#retry-products"))loadProducts();});
 $("#search").addEventListener("input",renderProducts);$("#category-filter").addEventListener("change",renderProducts);
 $("#product-grid").addEventListener("click",e=>{const b=e.target.closest("[data-add]");if(!b)return;const id=b.dataset.add,p=products.find(x=>String(x.id)===String(id));if((cart[id]||0)<p.stock){cart[id]=(cart[id]||0)+1;renderCart();syncCartToCloud();toast(t("added"));}});
-$("#cart-open").addEventListener("click",()=>$("#cart-overlay").hidden=false);
+$("#cart-open").addEventListener("click",()=>{$("#cart-overlay").hidden=false;renderCart();});
+$("#customer-auth-open").addEventListener("click",()=>openAuth("customer"));
+$("#customer-message-login").addEventListener("click",()=>openAuth("customer"));
 $("#seller-open").addEventListener("click",async()=>{if(!currentUser||!hasSellerAccess()){openAuth();return;}$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$("#"+b.dataset.close+"-overlay").hidden=true));
 document.querySelectorAll(".overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.hidden=true}));
+$("#checkout-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!currentUser){openAuth("customer");return;}
+ const items=Object.entries(cart).filter(([id,q])=>q>0&&products.some(p=>String(p.id)===String(id))).map(([product_id,quantity])=>({product_id,quantity}));
+ if(!items.length){toast("Корзина пуста");return;}
+ const fd=new FormData(e.currentTarget);
+ const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
+ try{
+  const {data,error}=await db.rpc("place_order",{p_items:items,p_customer_name:String(fd.get("customer_name")).trim(),p_phone:String(fd.get("phone")).trim(),p_note:String(fd.get("note")||"").trim()||null});
+  if(error)throw error;
+  cart={};save();e.currentTarget.reset();renderCart();await loadOrders();toast("Заказ оформлен · "+String(data).slice(0,8));
+ }catch(err){toast("Не удалось оформить заказ: "+(err.message||"проверьте данные"));}
+ finally{button.disabled=false;}
+});
+$("#customer-message-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!currentUser){openAuth("customer");return;}
+ const body=String(new FormData(e.currentTarget).get("body")||"").trim();if(!body)return;
+ const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
+ const {error}=await db.from("messages").insert({sender_id:currentUser.id,body});
+ button.disabled=false;
+ if(error){toast("Не удалось отправить сообщение: "+error.message);return;}
+ e.currentTarget.reset();await loadMessages();toast("Сообщение отправлено продавцу");
+});
 $("#cart-items").addEventListener("click",async e=>{const b=e.target.closest("[data-qty]");if(!b)return;const id=b.dataset.qty,delta=Number(b.dataset.delta),p=products.find(x=>String(x.id)===String(id));cart[id]=Math.max(0,Math.min(p.stock,(cart[id]||0)+delta));if(!cart[id])delete cart[id];renderCart();await syncCartToCloud();});
 $("#product-form").addEventListener("submit",async e=>{e.preventDefault();if(!currentUser||!currentProfile||!hasSellerAccess()){toast("Нет доступа продавца");return;}const fd=new FormData(e.target),name=String(fd.get("name")).trim(),category=String(fd.get("category")||"").trim(),sku=String(fd.get("sku")||"").trim();let imagePath=null;const file=fd.get("imageFile");if(file&&file.size){const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=currentUser.id+"/"+crypto.randomUUID()+"-"+safeName;const upload=await db.storage.from("product-images").upload(path,file,{upsert:false,contentType:file.type});if(upload.error){toast("Ошибка загрузки фото: "+upload.error.message);return;}imagePath=path;}else if(String(fd.get("image")||"").trim()){imagePath=String(fd.get("image")).trim();}else if(editingProductId){imagePath=products.find(p=>String(p.id)===String(editingProductId))?.image_path||null;}const existing=products.find(p=>String(p.id)===String(editingProductId));const unitCost=Number(fd.get("unit_cost"))||0;const payload={name:{ru:name},description:{ru:""},category:category||null,sku:sku||null,price:Number(fd.get("price")),stock:Number(fd.get("stock")),image_path:imagePath,is_active:true};let result;if(editingProductId){result=await db.from("products").update(payload).eq("id",editingProductId).select().single();}else{payload.created_by=currentUser.id;result=await db.from("products").insert(payload).select().single();}if(result.error){console.error(result.error);toast("Не удалось сохранить товар: "+result.error.message);return;}if(!editingProductId&&Number(fd.get("stock"))>0){const m=await db.from("stock_movements").insert({product_id:result.data.id,movement_type:"purchase",quantity_change:Number(fd.get("stock")),unit_cost:unitCost,note:"Начальный остаток",created_by:currentUser.id});if(m.error)console.warn("Stock movement:",m.error);}if(editingProductId&&existing&&Number(fd.get("stock"))!==existing.stock){const delta=Number(fd.get("stock"))-existing.stock;if(delta!==0){const m=await db.from("stock_movements").insert({product_id:editingProductId,movement_type:delta>0?"purchase":"adjustment",quantity_change:delta,unit_cost:delta>0?unitCost:null,note:"Корректировка остатка",created_by:currentUser.id});if(m.error)console.warn(m.error);}}editingProductId=null;e.target.reset();$("#product-form button[type=submit]").textContent=t("saveProduct");await loadProducts();toast(t("saved"));});
 $("#seller-products").addEventListener("click",async e=>{const del=e.target.closest("[data-delete]");const edit=e.target.closest("[data-edit]");if(edit){const p=products.find(x=>String(x.id)===String(edit.dataset.edit));if(!p)return;editingProductId=p.id;const f=$("#product-form");f.elements.name.value=localized(p,"name");f.elements.price.value=p.price;f.elements.stock.value=p.stock;f.elements.category.value=p.category||"";f.elements.sku.value=p.sku||"";f.elements.image.value="";$("#product-form button[type=submit]").textContent="Сохранить изменения";return;}if(del){if(!confirm("Удалить этот товар?"))return;const id=del.dataset.delete;const {error}=await db.from("products").delete().eq("id",id);if(error){toast("Не удалось удалить: "+error.message);return;}delete cart[id];save();await loadProducts();toast(t("deleted"));}});
@@ -76,7 +104,7 @@ function setAuthMode(mode){
  authMode=mode;
  const registering=mode==="register";
  $("#auth-status").textContent="";
- $("#auth-title").textContent=registering?"Регистрация продавца":"Вход продавца";
+ $("#auth-title").textContent=registering?(authPurpose==="seller"?"Регистрация продавца":"Регистрация покупателя"):(authPurpose==="seller"?"Вход продавца":"Вход покупателя");
  $("#auth-submit").textContent=registering?"Создать аккаунт":"Войти в кабинет";
  $("#auth-name-row").hidden=!registering;
  $("#auth-form").elements.full_name.required=registering;
@@ -84,16 +112,17 @@ function setAuthMode(mode){
  $("#auth-form").elements.password.minLength=registering?8:1;
  $("#auth-form").elements.password.placeholder=registering?"Не менее 8 символов":"Введите пароль";
  $("#auth-switch").textContent=registering?"Уже есть аккаунт? Войти":"Нет аккаунта? Зарегистрироваться";
- $("#auth-help").textContent=registering?"Создайте аккаунт. После подтверждения email владелец магазина должен выдать права продавца.":"Войдите в аккаунт, которому уже выданы права продавца.";
+ $("#auth-help").textContent=authPurpose==="seller"?(registering?"Создайте аккаунт продавца. После подтверждения email владелец магазина должен выдать права продавца.":"Войдите в аккаунт с правами продавца или владельца."):(registering?"Создайте аккаунт покупателя. После подтверждения email можно будет оформлять заказы.":"Войдите, чтобы оформлять заказы и писать продавцу.");
 }
-function openAuth(){
+function openAuth(purpose="seller"){
+ authPurpose=purpose;
  $("#auth-status").textContent="";
  $("#auth-signout").hidden=!currentUser;
  setAuthMode("login");
  $("#auth-overlay").hidden=false;
 }
-async function refreshSession(){const {data:{session}}=await db.auth.getSession();currentUser=session?.user||null;currentProfile=null;if(currentUser){const {data,error}=await db.from("profiles").select("id,full_name,phone,language,role").eq("id",currentUser.id).maybeSingle();if(!error)currentProfile=data;if(currentProfile?.language){lang=currentProfile.language;localStorage.setItem("plumb_lang",lang);$("#language").value=lang;applyLanguage();}await loadCloudCart();}renderAccount();renderSeller();if(currentUser&&hasSellerAccess()){await loadOrders();await loadAnalytics();await loadMessages();}}
-function renderAccount(){$("#auth-signout").hidden=!currentUser;renderMyOrders();}
+async function refreshSession(){const {data:{session}}=await db.auth.getSession();currentUser=session?.user||null;currentProfile=null;if(currentUser){const {data,error}=await db.from("profiles").select("id,full_name,phone,language,role").eq("id",currentUser.id).maybeSingle();if(!error)currentProfile=data;if(currentProfile?.language){lang=currentProfile.language;localStorage.setItem("plumb_lang",lang);$("#language").value=lang;applyLanguage();}await loadCloudCart();}renderAccount();renderSeller();if(currentUser){await loadOrders();await loadMessages();if(hasSellerAccess())await loadAnalytics();}}
+function renderAccount(){$("#auth-signout").hidden=!currentUser;$("#customer-message-form").hidden=!currentUser;$("#customer-message-auth").hidden=!!currentUser;renderCart();renderMyOrders();}
 function renderMyOrders(){const el=$("#my-orders");if(!el)return;if(!currentUser){el.innerHTML='<div class="empty-state">Войдите, чтобы увидеть историю заказов.</div>';return;}el.innerHTML=orders.length?orders.map(o=>'<div class="seller-order"><span><b>Заказ #'+String(o.id).slice(0,8)+'</b><br><small>'+new Date(o.created_at).toLocaleDateString()+' · '+esc(o.status||"pending")+'</small></span><strong>'+money(o.total)+'</strong></div>').join(""):'<div class="empty-state">Заказов пока нет.</div>';}
 async function loadOrders(){if(!currentUser)return;const {data,error}=await db.from("orders").select("id,customer_name,phone,total,status,created_at").order("created_at",{ascending:false});if(error){console.warn(error);return;}orders=data||[];renderSeller();renderMyOrders();}
 async function loadMessages(){if(!currentUser)return;const {data,error}=await db.from("messages").select("id,sender_id,recipient_id,body,created_at").order("created_at",{ascending:false}).limit(50);if(error){console.warn(error);return;}messageRows=data||[];renderMessages();}
@@ -119,23 +148,32 @@ $("#auth-form").addEventListener("submit",async e=>{
    if(error)throw error;
    if(data.session){
     await refreshSession();
-    if(hasSellerAccess()){
-     $("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Аккаунт продавца создан");
+    if(authPurpose==="seller"){
+     if(hasSellerAccess()){
+      $("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Аккаунт продавца создан");
+     }else{
+      status.textContent="Аккаунт создан. Владелец магазина должен выдать права продавца.";
+     }
     }else{
-     status.textContent="Аккаунт создан. Для входа в комнату продавца владельцу магазина нужно подтвердить вашу роль в базе данных Supabase.";
+     $("#auth-overlay").hidden=true;renderAccount();toast("Аккаунт покупателя создан");
     }
    }else{
-    status.textContent="Аккаунт создан. Проверьте почту и подтвердите email. После этого владелец магазина должен выдать права продавца.";
+    status.textContent=authPurpose==="seller"?"Аккаунт создан. Подтвердите email, затем владелец должен выдать права продавца.":"Аккаунт создан. Проверьте почту и подтвердите email, затем войдите.";
    }
   }else{
    const {error}=await db.auth.signInWithPassword({email,password});
    if(error)throw error;
    await refreshSession();
-   if(!hasSellerAccess()){
-    await db.auth.signOut();currentUser=null;currentProfile=null;renderSeller();
-    throw new Error("Аккаунт найден, но права продавца ещё не выданы. Обратитесь к владельцу магазина.");
+   if(authPurpose==="seller"&&!hasSellerAccess()){
+    await db.auth.signOut();currentUser=null;currentProfile=null;renderSeller();renderAccount();
+    throw new Error("У этого аккаунта пока нет прав продавца или владельца.");
    }
-   $("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Добро пожаловать в кабинет продавца");
+   $("#auth-overlay").hidden=true;
+   if(authPurpose==="seller"){
+    $("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Добро пожаловать в кабинет");
+   }else{
+    renderAccount();toast("Вы вошли в аккаунт");
+   }
   }
  }catch(err){
   console.error("Seller authentication failed:",err);
