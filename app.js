@@ -70,7 +70,24 @@ document.querySelectorAll(".overlay").forEach(o=>o.addEventListener("click",e=>{
 $("#cart-items").addEventListener("click",async e=>{const b=e.target.closest("[data-qty]");if(!b)return;const id=b.dataset.qty,delta=Number(b.dataset.delta),p=products.find(x=>String(x.id)===String(id));cart[id]=Math.max(0,Math.min(p.stock,(cart[id]||0)+delta));if(!cart[id])delete cart[id];renderCart();await syncCartToCloud();});
 $("#product-form").addEventListener("submit",async e=>{e.preventDefault();if(!currentUser||!currentProfile||currentProfile.role!=="seller"){toast("Нет доступа продавца");return;}const fd=new FormData(e.target),name=String(fd.get("name")).trim(),category=String(fd.get("category")||"").trim(),sku=String(fd.get("sku")||"").trim();let imagePath=null;const file=fd.get("imageFile");if(file&&file.size){const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=currentUser.id+"/"+crypto.randomUUID()+"-"+safeName;const upload=await db.storage.from("product-images").upload(path,file,{upsert:false,contentType:file.type});if(upload.error){toast("Ошибка загрузки фото: "+upload.error.message);return;}imagePath=path;}else if(String(fd.get("image")||"").trim()){imagePath=String(fd.get("image")).trim();}else if(editingProductId){imagePath=products.find(p=>String(p.id)===String(editingProductId))?.image_path||null;}const existing=products.find(p=>String(p.id)===String(editingProductId));const unitCost=Number(fd.get("unit_cost"))||0;const payload={name:{ru:name},description:{ru:""},category:category||null,sku:sku||null,price:Number(fd.get("price")),stock:Number(fd.get("stock")),image_path:imagePath,is_active:true};let result;if(editingProductId){result=await db.from("products").update(payload).eq("id",editingProductId).select().single();}else{payload.created_by=currentUser.id;result=await db.from("products").insert(payload).select().single();}if(result.error){console.error(result.error);toast("Не удалось сохранить товар: "+result.error.message);return;}if(!editingProductId&&Number(fd.get("stock"))>0){const m=await db.from("stock_movements").insert({product_id:result.data.id,movement_type:"purchase",quantity_change:Number(fd.get("stock")),unit_cost:unitCost,note:"Начальный остаток",created_by:currentUser.id});if(m.error)console.warn("Stock movement:",m.error);}if(editingProductId&&existing&&Number(fd.get("stock"))!==existing.stock){const delta=Number(fd.get("stock"))-existing.stock;if(delta!==0){const m=await db.from("stock_movements").insert({product_id:editingProductId,movement_type:delta>0?"purchase":"adjustment",quantity_change:delta,unit_cost:delta>0?unitCost:null,note:"Корректировка остатка",created_by:currentUser.id});if(m.error)console.warn(m.error);}}editingProductId=null;e.target.reset();$("#product-form button[type=submit]").textContent=t("saveProduct");await loadProducts();toast(t("saved"));});
 $("#seller-products").addEventListener("click",async e=>{const del=e.target.closest("[data-delete]");const edit=e.target.closest("[data-edit]");if(edit){const p=products.find(x=>String(x.id)===String(edit.dataset.edit));if(!p)return;editingProductId=p.id;const f=$("#product-form");f.elements.name.value=localized(p,"name");f.elements.price.value=p.price;f.elements.stock.value=p.stock;f.elements.category.value=p.category||"";f.elements.sku.value=p.sku||"";f.elements.image.value="";$("#product-form button[type=submit]").textContent="Сохранить изменения";return;}if(del){if(!confirm("Удалить этот товар?"))return;const id=del.dataset.delete;const {error}=await db.from("products").delete().eq("id",id);if(error){toast("Не удалось удалить: "+error.message);return;}delete cart[id];save();await loadProducts();toast(t("deleted"));}});
-function openAuth(){$("#auth-status").textContent="";authMode="login";$("#auth-title").textContent="Вход продавца";$("#auth-submit").textContent="Войти в кабинет";$("#auth-submit").hidden=false;$("#auth-signout").hidden=!currentUser;$("#auth-help").textContent=currentUser?"Выполнен вход в аккаунт.":"Вход предназначен только для продавца магазина." ;$("#auth-overlay").hidden=false;}
+function setAuthMode(mode){
+ authMode=mode;
+ const registering=mode==="register";
+ $("#auth-status").textContent="";
+ $("#auth-title").textContent=registering?"Регистрация продавца":"Вход продавца";
+ $("#auth-submit").textContent=registering?"Создать аккаунт":"Войти в кабинет";
+ $("#auth-name-row").hidden=!registering;
+ $("#auth-form").elements.full_name.required=registering;
+ $("#auth-form").elements.password.autocomplete=registering?"new-password":"current-password";
+ $("#auth-switch").textContent=registering?"Уже есть аккаунт? Войти":"Нет аккаунта? Зарегистрироваться";
+ $("#auth-help").textContent=registering?"Создайте аккаунт. После подтверждения email владелец магазина должен выдать права продавца.":"Войдите в аккаунт, которому уже выданы права продавца.";
+}
+function openAuth(){
+ $("#auth-status").textContent="";
+ $("#auth-signout").hidden=!currentUser;
+ setAuthMode("login");
+ $("#auth-overlay").hidden=false;
+}
 async function refreshSession(){const {data:{session}}=await db.auth.getSession();currentUser=session?.user||null;currentProfile=null;if(currentUser){const {data,error}=await db.from("profiles").select("id,full_name,phone,language,role").eq("id",currentUser.id).maybeSingle();if(!error)currentProfile=data;if(currentProfile?.language){lang=currentProfile.language;localStorage.setItem("plumb_lang",lang);$("#language").value=lang;applyLanguage();}}renderAccount();renderSeller();if(currentUser&&currentProfile?.role==="seller"){await loadOrders();await loadAnalytics();await loadMessages();}}
 function renderAccount(){$("#auth-signout").hidden=!currentUser;renderMyOrders();}
 function renderMyOrders(){const el=$("#my-orders");if(!el)return;if(!currentUser){el.innerHTML='<div class="empty-state">Войдите, чтобы увидеть историю заказов.</div>';return;}el.innerHTML=orders.length?orders.map(o=>'<div class="seller-order"><span><b>Заказ #'+String(o.id).slice(0,8)+'</b><br><small>'+new Date(o.created_at).toLocaleDateString()+' · '+esc(o.status||"pending")+'</small></span><strong>'+money(o.total)+'</strong></div>').join(""):'<div class="empty-state">Заказов пока нет.</div>';}
@@ -81,7 +98,47 @@ async function loadAnalytics(){if(!currentUser||currentProfile?.role!=="seller")
 
 async function loadCloudCart(){if(!currentUser)return;const {data,error}=await db.from("cart_items").select("product_id,quantity").eq("user_id",currentUser.id);if(error)return;cart={};(data||[]).forEach(x=>cart[x.product_id]=x.quantity);renderCart();}
 async function syncCartToCloud(){if(!currentUser)return;const del=await db.from("cart_items").delete().eq("user_id",currentUser.id);if(del.error){console.warn(del.error);return;}const rows=Object.entries(cart).filter(([,q])=>q>0).map(([product_id,quantity])=>({user_id:currentUser.id,product_id,quantity}));if(rows.length){const ins=await db.from("cart_items").insert(rows);if(ins.error)console.warn(ins.error);}}
-$("#auth-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),email=String(fd.get("email")||"").trim(),password=String(fd.get("password")||"");const btn=$("#auth-submit"),status=$("#auth-status");btn.disabled=true;status.textContent="Проверяем данные…";btn.textContent="Входим…";try{if(!window.supabase)throw new Error("Не загрузилась библиотека авторизации. Обновите страницу.");const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await refreshSession();if(currentProfile?.role!=="seller"){await db.auth.signOut();currentUser=null;currentProfile=null;renderSeller();throw new Error("У этого аккаунта нет доступа продавца.");}status.textContent="Вход выполнен.";$("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Добро пожаловать в кабинет продавца");}catch(err){console.error("Seller authentication failed:",err);status.textContent="Не удалось войти: "+(err.message||"Проверьте данные");}finally{btn.disabled=false;btn.textContent="Войти в кабинет";}});
+$("#auth-switch").addEventListener("click",()=>setAuthMode(authMode==="login"?"register":"login"));
+$("#auth-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const fd=new FormData(e.currentTarget),email=String(fd.get("email")||"").trim().toLowerCase(),password=String(fd.get("password")||""),fullName=String(fd.get("full_name")||"").trim();
+ const btn=$("#auth-submit"),status=$("#auth-status"),registering=authMode==="register";
+ btn.disabled=true;$("#auth-switch").disabled=true;status.textContent=registering?"Создаём аккаунт…":"Проверяем данные…";
+ try{
+  if(!window.supabase)throw new Error("Не загрузилась библиотека авторизации. Обновите страницу.");
+  if(registering){
+   if(password.length<8)throw new Error("Пароль должен содержать не менее 8 символов.");
+   if(!fullName)throw new Error("Укажите имя.");
+   const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name:fullName}}});
+   if(error)throw error;
+   if(data.session){
+    await refreshSession();
+    if(currentProfile?.role==="seller"){
+     $("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Аккаунт продавца создан");
+    }else{
+     status.textContent="Аккаунт создан. Для входа в комнату продавца владельцу магазина нужно подтвердить вашу роль в базе данных Supabase.";
+    }
+   }else{
+    status.textContent="Аккаунт создан. Проверьте почту и подтвердите email. После этого владелец магазина должен выдать права продавца.";
+   }
+  }else{
+   const {error}=await db.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   await refreshSession();
+   if(currentProfile?.role!=="seller"){
+    await db.auth.signOut();currentUser=null;currentProfile=null;renderSeller();
+    throw new Error("Аккаунт найден, но права продавца ещё не выданы. Обратитесь к владельцу магазина.");
+   }
+   $("#auth-overlay").hidden=true;$("#seller-overlay").hidden=false;renderSeller();await loadAnalytics();toast("Добро пожаловать в кабинет продавца");
+  }
+ }catch(err){
+  console.error("Seller authentication failed:",err);
+  status.textContent=(registering?"Не удалось зарегистрироваться: ":"Не удалось войти: ")+(err.message||"Проверьте данные");
+ }finally{
+  btn.disabled=false;$("#auth-switch").disabled=false;
+  btn.textContent=authMode==="register"?"Создать аккаунт":"Войти в кабинет";
+ }
+});
 $("#seller-messages").addEventListener("submit",async e=>{const form=e.target.closest("form[data-reply]");if(!form)return;e.preventDefault();const body=String(new FormData(form).get("body")).trim();const {error}=await db.from("messages").insert({sender_id:currentUser.id,recipient_id:form.dataset.reply,body});if(error){toast("Не удалось отправить ответ: "+error.message);return;}await loadMessages();toast("Ответ отправлен");});
 $("#expense-form").addEventListener("submit",async e=>{e.preventDefault();if(currentProfile?.role!=="seller")return;const fd=new FormData(e.target);const {error}=await db.from("expenses").insert({category:String(fd.get("category")).trim(),amount:Number(fd.get("amount")),note:String(fd.get("note")||"").trim()||null,created_by:currentUser.id});if(error){toast("Ошибка расхода: "+error.message);return;}e.target.reset();await loadAnalytics();toast("Расход сохранён");});
 $("#seller-orders").addEventListener("change",async e=>{const s=e.target.closest("[data-order-status]");if(!s)return;const {error}=await db.from("orders").update({status:s.value}).eq("id",s.dataset.orderStatus);if(error){toast("Не удалось изменить статус: "+error.message);await loadOrders();return;}await loadOrders();toast("Статус заказа обновлён");});
