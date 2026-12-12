@@ -103,10 +103,12 @@ async function loadAnalytics(){if(!currentUser||!hasSellerAccess())return;const 
 async function loadCloudCart(){if(!currentUser)return;const {data,error}=await db.from("cart_items").select("product_id,quantity").eq("user_id",currentUser.id);if(error)return;cart={};(data||[]).forEach(x=>cart[x.product_id]=x.quantity);renderCart();}
 async function syncCartToCloud(){if(!currentUser)return;const del=await db.from("cart_items").delete().eq("user_id",currentUser.id);if(del.error){console.warn(del.error);return;}const rows=Object.entries(cart).filter(([,q])=>q>0).map(([product_id,quantity])=>({user_id:currentUser.id,product_id,quantity}));if(rows.length){const ins=await db.from("cart_items").insert(rows);if(ins.error)console.warn(ins.error);}}
 $("#auth-switch").addEventListener("click",()=>setAuthMode(authMode==="login"?"register":"login"));
+$("#auth-resend-confirmation").addEventListener("click",async()=>{const email=String($("#auth-form").elements.email.value||"").trim().toLowerCase();if(!email){$("#auth-status").textContent="Сначала укажи email.";return;}const {error}=await db.auth.resend({type:"signup",email});$("#auth-status").textContent=error?"Не удалось отправить письмо: "+error.message:"Письмо для подтверждения отправлено. Проверь входящие и папку Спам.";});
 $("#auth-form").addEventListener("submit",async e=>{
  e.preventDefault();
  const fd=new FormData(e.currentTarget),email=String(fd.get("email")||"").trim().toLowerCase(),password=String(fd.get("password")||""),fullName=String(fd.get("full_name")||"").trim();
  const btn=$("#auth-submit"),status=$("#auth-status"),registering=authMode==="register";
+ $("#auth-resend-confirmation").hidden=true;
  btn.disabled=true;$("#auth-switch").disabled=true;status.textContent=registering?"Создаём аккаунт…":"Проверяем данные…";
  try{
   if(!window.supabase)throw new Error("Не загрузилась библиотека авторизации. Обновите страницу.");
@@ -138,6 +140,7 @@ $("#auth-form").addEventListener("submit",async e=>{
  }catch(err){
   console.error("Seller authentication failed:",err);
   status.textContent=(registering?"Не удалось зарегистрироваться: ":"Не удалось войти: ")+(err.message||"Проверьте данные");
+  if(!registering && /email not confirmed/i.test(err.message||"")) $("#auth-resend-confirmation").hidden=false;
  }finally{
   btn.disabled=false;$("#auth-switch").disabled=false;
   btn.textContent=authMode==="register"?"Создать аккаунт":"Войти в кабинет";
